@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Probenplanung Map</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: Arial, sans-serif;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .header-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .upload-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .file-input-label:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-1px);
+        }
+
+        .dashboard-link {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .dashboard-link:hover {
+            background: rgba(255,255,255,0.3);
+            color: white;
+            text-decoration: none;
+            transform: translateY(-1px);
+        }
+
+        #upload-status {
+            margin-left: 15px;
+            font-size: 12px;
+            min-width: 200px;
+        }
+
+        #map {
+            height: calc(100vh - 100px);
+            width: 100%;
+        }
+
+        .controls {
+            position: absolute;
+            top: 120px;
+            right: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            max-width: 250px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .controls h3 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+            font-size: 16px;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 5px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: block;
+            font-size: 12px;
+            color: #495057;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+            font-size: 11px;
+        }
+
+        .color-box {
+            width: 12px;
+            height: 12px;
+            margin-right: 6px;
+            border: 1px solid #ccc;
+            border-radius: 2px;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            margin: 2px;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .info-panel {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(255,255,255,0.95);
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            z-index: 1000;
+            max-width: 300px;
+        }
+
+        .no-data-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .upload-success {
+            color: #28a745;
+            font-weight: bold;
+        }
+
+        .upload-error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        /* Loading animation */
+        .loading {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Enhanced Messstelle Labels - Closer positioning to pin markers */
+        .messstelle-label {
+            background: linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(248,249,250,0.95) 100%) !important;
+            border: 2px solid #007bff !important;
+            border-radius: 6px !important;
+            padding: 4px 8px !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            color: #2c3e50 !important;
+            box-shadow: 0 4px 12px rgba(0,123,255,0.3) !important;
+            pointer-events: none !important;
+            white-space: nowrap !important;
+            max-width: 200px !important;
+            text-align: center !important;
+            text-shadow: 1px 1px 2px rgba(255,255,255,0.8) !important;
+            z-index: 1000 !important;
+        }
+
+        .messstelle-label.leaflet-tooltip-top {
+            margin-top: -10px !important;
+        }
+
+        /* Remove the before arrow for cleaner look */
+        .messstelle-label:before {
+            display: none !important;
+        }
+
+        /* Animation for zoom labels appearing/disappearing */
+        .messstelle-label {
+            animation: fadeInLabel 0.3s ease-in-out !important;
+        }
+
+        @keyframes fadeInLabel {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.8);
+            }
+            to {
+                opacity: 0.95;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* Hover tooltip styling */
+        .hover-tooltip {
+            background: rgba(0,0,0,0.8) !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 4px !important;
+            padding: 6px 10px !important;
+            font-size: 11px !important;
+            font-weight: 500 !important;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
+        }
+
+        /* Filter dropdown styling */
+        .filter-label:hover {
+            background: #e9ecef !important;
+            border-color: #007bff !important;
+        }
+
+        .filter-label.active {
+            background: linear-gradient(135deg, #007bff 0%, #0056b3 100%) !important;
+            color: white !important;
+            border-color: #0056b3 !important;
+            box-shadow: 0 4px 12px rgba(0,123,255,0.3) !important;
+        }
+
+        .filter-dropdown.show {
+            display: block !important;
+        }
+
+        .filter-option {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f1f1;
+            font-size: 13px;
+            transition: background-color 0.15s ease;
+            display: flex;
+            align-items: center;
+        }
+
+        .filter-option:hover {
+            background: #f8f9fa;
+            color: #007bff;
+        }
+
+        .filter-option.selected {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            color: #1976d2;
+            font-weight: 600;
+            border-left: 4px solid #1976d2;
+        }
+
+        .filter-option:last-child {
+            border-bottom: none;
+            border-radius: 0 0 6px 6px;
+        }
+
+        .filter-option:first-child {
+            background: #f0f7ff;
+            font-weight: 600;
+            color: #0056b3;
+            border-bottom: 2px solid #007bff;
+        }
+
+        /* Enhanced scrollbar for filter dropdowns */
+        .filter-dropdown::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .filter-dropdown::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 6px;
+        }
+
+        .filter-dropdown::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #007bff 0%, #0056b3 100%);
+            border-radius: 6px;
+        }
+
+        .filter-dropdown::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #0056b3 0%, #004085 100%);
+        }
+
+        /* Popup styling */
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px !important;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3) !important;
+        }
+
+        .leaflet-popup-content {
+            margin: 0 !important;
+            font-size: 12px !important;
+            line-height: 1.4 !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🗺️ Probenplanung Map</h1>
+        <div class="header-controls">
+            <div class="upload-section">
+                <div class="file-input-wrapper">
+                    <input type="file" id="excel-file" accept=".xlsx,.xls" />
+                    <label for="excel-file" class="file-input-label">📁 Upload Excel File</label>
+                </div>
+                <div id="upload-status">{% if has_data %}✅ {{ data_count }} points loaded{% else %}Please upload Excel file{% endif %}</div>
+            </div>
+            <a href="{{ dashboard_url }}" target="_blank" class="dashboard-link">📊 Open Dashboard</a>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Filters Section (Old Style Functionality) -->
+    <div class="filters-container" style="position: absolute; top: 120px; left: 10px; z-index: 1000; max-width: 400px; background: rgba(255,255,255,0.98); padding: 20px; border-radius: 12px; box-shadow: 0 8px 25px rgba(0,0,0,0.15); border: 1px solid #e9ecef;">
+        <h4 style="margin: 0 0 15px 0; color: #2c3e50; font-size: 18px; font-weight: 600; text-align: center;">🔍 Filters</h4>
+
+        <!-- Customer Filter -->
+        <div class="filter-group" style="position: relative; margin-bottom: 15px;">
+            <div class="filter-label" data-filter="customer" style="font-weight: bold; margin-bottom: 8px; display: block; font-size: 14px; color: #495057; cursor: pointer; padding: 10px 15px; background: #f8f9fa; border: 2px solid #dee2e6; border-radius: 8px; transition: all 0.2s ease; user-select: none;">
+                👥 Customer <span id="customer-count">(0)</span>
+            </div>
+            <div class="filter-dropdown" id="customer-dropdown" style="position: absolute; top: 100%; left: 0; right: 0; background: white; border: 2px solid #007bff; border-radius: 0 0 8px 8px; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 8px 25px rgba(0,0,0,0.2);">
+                <!-- Options populated by JavaScript -->
+            </div>
+        </div>
+
+        <!-- Parameter Filter -->
+        <div class="filter-group" style="position: relative; margin-bottom: 15px;">
+            <div class="filter-label" data-filter="parameter" style="font-weight: bold; margin-bottom: 8px; display: block; font-size: 14px; color: #495057; cursor: pointer; padding: 10px 15px; background: #f8f9fa; border: 2px solid #dee2e6; border-radius: 8px; transition: all 0.2s ease; user-select: none;">
+                🧪 Parameter <span id="parameter-count">(0)</span>
+            </div>
+            <div class="filter-dropdown" id="parameter-dropdown" style="position: absolute; top: 100%; left: 0; right: 0; background: white; border: 2px solid #007bff; border-radius: 0 0 8px 8px; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 8px 25px rgba(0,0,0,0.2);">
+                <!-- Options populated by JavaScript -->
+            </div>
+        </div>
+
+        <!-- Category Filter -->
+        <div class="filter-group" style="position: relative; margin-bottom: 15px;">
+            <div class="filter-label" data-filter="category" style="font-weight: bold; margin-bottom: 8px; display: block; font-size: 14px; color: #495057; cursor: pointer; padding: 10px 15px; background: #f8f9fa; border: 2px solid #dee2e6; border-radius: 8px; transition: all 0.2s ease; user-select: none;">
+                📁 Category <span id="category-count">(0)</span>
+            </div>
+            <div class="filter-dropdown" id="category-dropdown" style="position: absolute; top: 100%; left: 0; right: 0; background: white; border: 2px solid #007bff; border-radius: 0 0 8px 8px; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 8px 25px rgba(0,0,0,0.2);">
+                <!-- Options populated by JavaScript -->
+            </div>
+        </div>
+
+        <!-- Frequency Filter -->
+        <div class="filter-group" style="position: relative; margin-bottom: 15px;">
+            <div class="filter-label" data-filter="frequency" style="font-weight: bold; margin-bottom: 8px; display: block; font-size: 14px; color: #495057; cursor: pointer; padding: 10px 15px; background: #f8f9fa; border: 2px solid #dee2e6; border-radius: 8px; transition: all 0.2s ease; user-select: none;">
+                📅 Frequency <span id="frequency-count">(0)</span>
+            </div>
+            <div class="filter-dropdown" id="frequency-dropdown" style="position: absolute; top: 100%; left: 0; right: 0; background: white; border: 2px solid #007bff; border-radius: 0 0 8px 8px; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 8px 25px rgba(0,0,0,0.2);">
+                <!-- Options populated by JavaScript -->
+            </div>
+        </div>
+
+        <!-- PN Type Filter -->
+        <div class="filter-group" style="position: relative; margin-bottom: 15px;">
+            <div class="filter-label" data-filter="pntype" style="font-weight: bold; margin-bottom: 8px; display: block; font-size: 14px; color: #495057; cursor: pointer; padding: 10px 15px; background: #f8f9fa; border: 2px solid #dee2e6; border-radius: 8px; transition: all 0.2s ease; user-select: none;">
+                🏢 PN Type <span id="pntype-count">(0)</span>
+            </div>
+            <div class="filter-dropdown" id="pntype-dropdown" style="position: absolute; top: 100%; left: 0; right: 0; background: white; border: 2px solid #007bff; border-radius: 0 0 8px 8px; max-height: 250px; overflow-y: auto; z-index: 9999; display: none; box-shadow: 0 8px 25px rgba(0,0,0,0.2);">
+                <!-- Options populated by JavaScript -->
+            </div>
+        </div>
+
+        <!-- Clear Filters Button -->
+        <button onclick="clearAllFilters()" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; margin-top: 15px; width: 100%; transition: background 0.2s ease; text-transform: uppercase; letter-spacing: 0.5px; box-shadow: 0 2px 8px rgba(220,53,69,0.3);">
+            Clear All Filters
+        </button>
+
+        <!-- Filter Summary -->
+        <div id="filter-summary" style="margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.9); border-radius: 6px; font-size: 11px; color: #495057; border: 1px solid #e9ecef;">
+            <em>No filters applied</em>
+        </div>
+    </div>
+
+    <!-- Controls Panel (Right side) -->
+    <div class="controls">
+        <h3>🗺️ Map Controls</h3>
+
+        <div class="control-group">
+            <label>Map Style:</label>
+            <button onclick="toggleSatellite()">📡 Toggle Satellite</button>
+        </div>
+
+        <div class="control-group">
+            <label>Status Filter:</label>
+            <div class="checkbox-item">
+                <input type="checkbox" id="show-complete" checked onchange="updateMarkers()">
+                <label for="show-complete">✅ Complete</label>
+            </div>
+            <div class="checkbox-item">
+                <input type="checkbox" id="show-incomplete" checked onchange="updateMarkers()">
+                <label for="show-incomplete">❌ Incomplete</label>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Categories:</label>
+            <button onclick="selectAllCategories()">Select All</button>
+            <button onclick="clearAllCategories()">Clear All</button>
+            <div id="category-checkboxes"></div>
+        </div>
+
+        <div class="control-group">
+            <label>Messstelle Labels:</label>
+            <div class="checkbox-item">
+                <input type="checkbox" id="force-labels" onchange="toggleLabels()">
+                <label for="force-labels">🏷️ Force Show Labels</label>
+            </div>
+            <div style="font-size: 10px; color: #6c757d; margin-top: 5px;">
+                Messstelle names auto-show at zoom 12+
+            </div>
+        </div>
+
+        <!-- Statistics Panel -->
+        <div class="control-group" id="stats-container">
+        </div>
+    </div>
+
+    {% if not has_data %}
+    <div class="no-data-message">
+        <h3>🗺️ Probenplanung Map</h3>
+        <p>Please upload an Excel file to view your measurement points on the map.</p>
+        <p style="font-size: 11px; color: #6c757d;">
+            Required columns: Gebiet, Bereich, Messstelle, Zapfstelle, Parameter, Proben\nGesamt, Aktuell\nGesamt
+        </p>
+        {% if last_error %}
+        <div class="error" style="margin-top: 15px; background: #f8d7da; color: #721c24; padding: 8px; border-radius: 4px;">
+            <strong>Last Error:</strong><br>
+            {{ last_error }}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="info-panel">
+        <div><strong>Zoom Level:</strong> <span id="zoom-level">9</span></div>
+        <div><strong>Messstelle Labels:</strong> <span id="label-info">Hidden (zoom to 12+)</span></div>
+        <div><strong>Data Points:</strong> <span id="visible-count">{{ data_count }}</span> / {{ data_count }}</div>
+        <div style="margin-top: 8px; font-size: 10px; color: #6c757d;">
+            Updated: {{ timestamp }}
+        </div>
+    </div>
+
+    <script>
+        // Global variables for better memory management
+        var map = null;
+        var streetLayer = null;
+        var satelliteLayer = null;
+        var isSatellite = false;
+        var markersData = {{ markers_data | safe }};
+        var categoryColors = {{ category_colors | safe }};
+        var allMarkers = [];
+        var forceLabels = false;
+        var currentZoom = 9;
+        var isUpdating = false;
+
+        // Filter state
+        var activeFilters = {
+            customers: [],
+            parameters: [],
+            frequencies: [],
+            pnTypes: [],
+            categories: Object.keys(categoryColors),
+            showComplete: true,
+            showIncomplete: true
+        };
+
+        console.log('📊 Map initialized with data:', markersData.length);
+
+        // Utility function to get Messstelle value from data
+        function getMessstelleValue(data) {
+            // Try different possible column names for Messstelle
+            if (data.messstelle) {
+                return data.messstelle;
+            } else if (data.Messstelle) {
+                return data.Messstelle;
+            } else if (data.MESSSTELLE) {
+                return data.MESSSTELLE;
+            } else {
+                // Try to find a key that contains "messstelle" (case insensitive)
+                const keys = Object.keys(data);
+                const messstelleKey = keys.find(key =>
+                    key.toLowerCase().includes('messstelle') ||
+                    key.toLowerCase() === 'messstelle'
+                );
+
+                if (messstelleKey) {
+                    console.log('Found Messstelle key:', messstelleKey, 'with value:', data[messstelleKey]);
+                    return data[messstelleKey];
+                } else {
+                    console.log('Available data keys:', Object.keys(data));
+                    // Fallback: extract from label
+                    const parts = data.label.split(' - ');
+                    if (parts.length >= 3) {
+                        return parts[parts.length - 1].trim();
+                    } else {
+                        return data.label;
+                    }
+                }
+            }
+        }
+
+        // Initialize map with performance optimizations
+        function initializeMap() {
+            map = L.map('map', {
+                preferCanvas: true,
+                zoomAnimation: true,
+                fadeAnimation: true,
+                markerZoomAnimation: false,
+                zoomSnap: 1,
+                zoomDelta: 1,
+                wheelDebounceTime: 60,
+                wheelPxPerZoomLevel: 60
+            }).setView([52.318417, 11.567817], 9);
+
+            streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 18,
+                updateWhenIdle: true,
+                updateWhenZooming: false,
+                keepBuffer: 2
+            }).addTo(map);
+
+            satelliteLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                attribution: '© Google',
+                maxZoom: 18,
+                updateWhenIdle: true,
+                updateWhenZooming: false,
+                keepBuffer: 2
+            });
+
+            console.log('🗺️ Map initialized');
+        }
+
+        // File upload handling
+        document.getElementById('excel-file').addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            if (file) {
+                uploadFile(file);
+            }
+        });
+
+        function uploadFile(file) {
+            var formData = new FormData();
+            formData.append('file', file);
+
+            var statusDiv = document.getElementById('upload-status');
+            statusDiv.innerHTML = '<span class="loading"></span>Uploading and processing...';
+
+            console.log('📤 Uploading file:', file.name);
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('📥 Upload response:', data);
+
+                if (data.success) {
+                    statusDiv.innerHTML = '<span class="upload-success">✅ ' + data.message + '</span>';
+                    if (data.debug_info) {
+                        console.log('🔍 Debug info:', data.debug_info);
+                    }
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    statusDiv.innerHTML = '<span class="upload-error">❌ ' + data.error + '</span>';
+                    if (data.debug_info) {
+                        console.log('🔍 Debug info:', data.debug_info);
+                    }
+                }
+            })
+            .catch(error => {
+                statusDiv.innerHTML = '<span class="upload-error">❌ Upload failed</span>';
+                console.error('❌ Upload error:', error);
+            });
+        }
+
+        // Icon cache for performance
+        var iconCache = new Map();
+
+        function createMarkerIcon(color, isComplete, clusterInfo) {
+            var cacheKey = `${color}-${isComplete}-${clusterInfo ? clusterInfo.cluster_size : 0}`;
+
+            if (iconCache.has(cacheKey)) {
+                return iconCache.get(cacheKey);
+            }
+
+            var symbol = isComplete ? '✓' : '✗';
+            var symbolColor = '#000000';
+
+            var clusterText = '';
+            if (clusterInfo && clusterInfo.is_clustered && clusterInfo.cluster_size > 1) {
+                clusterText = `<text x='24' y='8' text-anchor='middle' fill='white' font-size='8' font-weight='bold'>${clusterInfo.cluster_size}</text>`;
+            }
+
+            var iconSvg = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="45" viewBox="0 0 32 45">
+                    <ellipse cx="16" cy="42" rx="8" ry="3" fill="rgba(0,0,0,0.2)"/>
+                    <path d="M16 2 C8 2, 2 8, 2 16 C2 24, 16 42, 16 42 S30 24, 30 16 C30 8, 24 2, 16 2 Z"
+                          fill="${color}" stroke="#ffffff" stroke-width="2"/>
+                    <circle cx="16" cy="16" r="9" fill="#ffffff" stroke="rgba(0,0,0,0.2)" stroke-width="1"/>
+                    <text x="16" y="21" text-anchor="middle"
+                          fill="${symbolColor}" font-size="14" font-weight="bold" font-family="Arial">${symbol}</text>
+                    ${clusterText}
+                </svg>
+            `;
+
+            var icon = L.divIcon({
+                html: iconSvg,
+                iconSize: [32, 45],
+                iconAnchor: [16, 45],
+                popupAnchor: [0, -45],
+                className: 'custom-marker-icon'
+            });
+
+            iconCache.set(cacheKey, icon);
+            return icon;
+        }
+
+        // Popup cache for performance
+        var popupCache = new Map();
+
+        function createPopupContent(data) {
+            var cacheKey = `${data.label}-${data.complete}-${data.completion_rate}`;
+
+            if (popupCache.has(cacheKey)) {
+                return popupCache.get(cacheKey);
+            }
+
+            var statusIcon = data.complete ? '✅' : '❌';
+            var statusColor = data.complete ? '#28a745' : '#dc3545';
+            var messstelleValue = getMessstelleValue(data);
+
+            // Get Zapfstelle value if present
+            var zapfstelleValue = '';
+            if (data.zapfstelle && data.zapfstelle !== 'Unknown' && data.zapfstelle.trim() !== '') {
+                zapfstelleValue = data.zapfstelle;
+            } else if (data.Zapfstelle && data.Zapfstelle !== 'Unknown' && data.Zapfstelle.trim() !== '') {
+                zapfstelleValue = data.Zapfstelle;
+            }
+
+            var clusterInfo = '';
+            if (data.is_clustered && data.cluster_size > 1) {
+                clusterInfo = `<div style="background: #17a2b8; color: white; padding: 5px; margin: -9px -15px 10px -15px; border-radius: 4px 4px 0 0; font-size: 11px;">
+                    📍 Location has ${data.cluster_size} measurement points
+                </div>`;
+            }
+
+            var content = `
+                <div style="min-width: 300px; font-family: Arial, sans-serif;">
+                    ${clusterInfo}
+                    <div style="background: linear-gradient(135deg, ${categoryColors[data.category]} 0%, #495057 100%);
+                                color: white; padding: 10px; margin: -9px -15px 10px -15px; border-radius: 4px 4px 0 0;">
+                        <h4 style="margin: 0; font-size: 16px;">${statusIcon} ${data.label}</h4>
+                        <small>Customer: ${data.kunde}</small>
+                    </div>
+
+                    <div style="padding: 10px 0;">
+                        <!-- Messstelle Information -->
+                        <div style="margin-bottom: 8px;">
+                            <strong>Messstelle:</strong> ${messstelleValue}
+                        </div>
+
+                        <!-- Zapfstelle Information (only if present) -->
+                        ${zapfstelleValue ? `<div style="margin-bottom: 8px;"><strong>Zapfstelle:</strong> ${zapfstelleValue}</div>` : ''}
+
+                        <!-- Status Information -->
+                        <div style="margin-bottom: 8px;">
+                            <strong>Status:</strong> <span style="color: ${statusColor}; font-weight: bold;">${data.complete ? 'Complete' : 'Incomplete'}</span>
+                        </div>
+
+                        <!-- Progress Information -->
+                        <div style="margin-bottom: 15px;">
+                            <strong>Progress:</strong> ${data.completed_samples}/${data.total_samples} (${data.completion_rate.toFixed(1)}%)
+                        </div>
+
+                        <!-- Data Table -->
+                        <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px;">
+                            <thead>
+                                <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                                    <th style="padding: 8px; text-align: left; font-weight: bold; border: 1px solid #dee2e6;">Category</th>
+                                    <th style="padding: 8px; text-align: left; font-weight: bold; border: 1px solid #dee2e6;">Parameter</th>
+                                    <th style="padding: 8px; text-align: left; font-weight: bold; border: 1px solid #dee2e6;">Frequency</th>
+                                    <th style="padding: 8px; text-align: left; font-weight: bold; border: 1px solid #dee2e6;">Type</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="padding: 8px; border: 1px solid #dee2e6; background: #fff;">
+                                        <span style="display: inline-block; width: 10px; height: 10px; background-color: ${categoryColors[data.category]}; border-radius: 2px; margin-right: 5px;"></span>
+                                        ${data.category}
+                                    </td>
+                                    <td style="padding: 8px; border: 1px solid #dee2e6; background: #fff;">${data.parameter}</td>
+                                    <td style="padding: 8px; border: 1px solid #dee2e6; background: #fff;">${data.häufigkeit}</td>
+                                    <td style="padding: 8px; border: 1px solid #dee2e6; background: #fff;">
+                                        <span style="padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; color: white; background: ${data.pn_type === 'I' ? '#007bff' : '#dc3545'};">
+                                            ${data.pn_type === 'I' ? 'Internal' : 'External'}
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            popupCache.set(cacheKey, content);
+            return content;
+        }
+
+        // Add markers with zoom-based Messstelle labels
+        function addMarkers() {
+            console.log('🔧 Adding markers to map:', markersData.length);
+
+            markersData.forEach(function(data, index) {
+                var color = categoryColors[data.category] || '#0000FF';
+                var clusterInfo = {
+                    is_clustered: data.is_clustered,
+                    cluster_size: data.cluster_size
+                };
+                var icon = createMarkerIcon(color, data.complete, clusterInfo);
+
+                var marker = L.marker(data.coordinates, { icon: icon })
+                    .bindPopup(() => createPopupContent(data), {
+                        maxWidth: 350,
+                        className: 'custom-popup'
+                    });
+
+                // Add hover tooltip (always present)
+                marker.bindTooltip(data.label, {
+                    permanent: false,
+                    direction: 'top',
+                    offset: [0, -25],
+                    className: 'hover-tooltip',
+                    interactive: false
+                });
+
+                map.addLayer(marker);
+
+                allMarkers.push({
+                    marker: marker,
+                    data: data,
+                    hasZoomLabel: false,
+                    zoomLabel: null
+                });
+            });
+
+            console.log('✅ All markers created:', allMarkers.length);
+        }
+
+        // Update zoom-based labels for Messstelle
+        function updateLabels() {
+            currentZoom = map.getZoom();
+            var showLabels = currentZoom >= 12 || forceLabels;
+
+            document.getElementById('zoom-level').textContent = currentZoom;
+            document.getElementById('label-info').textContent = showLabels ? 'Visible' : 'Hidden (zoom to 12+)';
+
+            console.log(`🔍 Zoom: ${currentZoom}, Force Labels: ${forceLabels}, Show Labels: ${showLabels}`);
+
+            allMarkers.forEach(function(item) {
+                // Only process visible markers on the map
+                if (!map.hasLayer(item.marker)) return;
+
+                if (showLabels && !item.hasZoomLabel) {
+                    // Add Messstelle label
+                    addMessstelleLabel(item);
+                } else if (!showLabels && item.hasZoomLabel) {
+                    // Remove Messstelle label
+                    removeMessstelleLabel(item);
+                }
+            });
+        }
+
+        // Add Messstelle label to marker
+        function addMessstelleLabel(markerItem) {
+            try {
+                var messstelleValue = getMessstelleValue(markerItem.data);
+                console.log('Adding Messstelle label:', messstelleValue);
+
+                // Create zoom label tooltip
+                if (!markerItem.zoomLabel) {
+                    markerItem.zoomLabel = L.tooltip({
+                        permanent: true,
+                        direction: 'top',
+                        offset: [0, -35], // Reduced offset to bring labels closer to markers
+                        className: 'messstelle-label',
+                        opacity: 0.95,
+                        interactive: false
+                    }).setContent(messstelleValue);
+                } else {
+                    markerItem.zoomLabel.setContent(messstelleValue);
+                }
+
+                // Remove existing tooltips first
+                markerItem.marker.unbindTooltip();
+
+                // Bind the Messstelle label (permanent)
+                markerItem.marker.bindTooltip(markerItem.zoomLabel);
+                markerItem.hasZoomLabel = true;
+
+                console.log('✅ Messstelle label added:', messstelleValue);
+            } catch (error) {
+                console.error('Error adding Messstelle label:', error);
+            }
+        }
+
+        // Remove Messstelle label from marker
+        function removeMessstelleLabel(markerItem) {
+            try {
+                console.log('Removing Messstelle label for:', markerItem.data.label);
+
+                // Unbind the zoom label
+                if (markerItem.hasZoomLabel) {
+                    markerItem.marker.unbindTooltip();
+                    markerItem.hasZoomLabel = false;
+                }
+
+                // Re-bind hover tooltip
+                markerItem.marker.bindTooltip(markerItem.data.label, {
+                    permanent: false,
+                    direction: 'top',
+                    offset: [0, -25],
+                    className: 'hover-tooltip',
+                    interactive: false
+                });
+
+                console.log('✅ Messstelle label removed, hover tooltip restored');
+            } catch (error) {
+                console.error('Error removing Messstelle label:', error);
+            }
+        }
+
+        // Throttle function for performance
+        function throttle(func, limit) {
+            let inThrottle;
+            return function() {
+                const args = arguments;
+                const context = this;
+                if (!inThrottle) {
+                    func.apply(context, args);
+                    inThrottle = true;
+                    setTimeout(() => inThrottle = false, limit);
+                }
+            }
+        }
+
+        // Connected filter state for the old-style dropdowns
+        var connectedFilters = {
+            customer: [],
+            parameter: [],
+            category: [],
+            frequency: [],
+            pntype: []
+        };
+
+        var allFilterOptions = {
+            customer: [],
+            parameter: [],
+            category: [],
+            frequency: [],
+            pntype: []
+        };
+
+        // Initialize connected filters system
+        function initializeConnectedFilters() {
+            console.log('🔧 Initializing connected filters');
+
+            // Extract all unique values efficiently using Sets
+            extractConnectedFilterOptions();
+
+            // Initialize dropdowns
+            updateAllFilterDropdowns();
+
+            // Add event listeners
+            addConnectedFilterEventListeners();
+
+            console.log('✅ Connected filters initialized');
+        }
+
+        // Extract filter options efficiently
+        function extractConnectedFilterOptions() {
+            var customers = new Set();
+            var parameters = new Set();
+            var categories = new Set();
+            var frequencies = new Set();
+            var pnTypes = new Set();
+
+            markersData.forEach(function(item) {
+                if (item.kunde && item.kunde !== 'Unknown') customers.add(item.kunde);
+                if (item.parameter && item.parameter !== 'Unknown') parameters.add(item.parameter);
+                if (item.category) categories.add(item.category);
+                if (item.häufigkeit && item.häufigkeit !== 'Unknown') frequencies.add(item.häufigkeit);
+                if (item.pn_type && item.pn_type !== 'Unknown') pnTypes.add(item.pn_type);
+            });
+
+            allFilterOptions.customer = [...customers].sort();
+            allFilterOptions.parameter = [...parameters].sort();
+            allFilterOptions.category = [...categories].sort();
+            allFilterOptions.frequency = [...frequencies].sort();
+            allFilterOptions.pntype = [...pnTypes].sort();
+
+            console.log('📊 Connected filter options extracted:', {
+                customers: allFilterOptions.customer.length,
+                parameters: allFilterOptions.parameter.length,
+                categories: allFilterOptions.category.length,
+                frequencies: allFilterOptions.frequency.length,
+                pnTypes: allFilterOptions.pntype.length
+            });
+        }
+
+        // Add event listeners for connected filters
+        function addConnectedFilterEventListeners() {
+            // Add click listeners for filter labels
+            document.querySelectorAll('.filter-label').forEach(function(label) {
+                label.addEventListener('click', function() {
+                    var filterType = this.getAttribute('data-filter');
+                    toggleFilterDropdown(filterType);
+                });
+            });
+
+            // Click outside to close dropdowns
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.filter-group')) {
+                    closeAllDropdowns();
+                }
+            });
+        }
+
+        // Toggle filter dropdown
+        function toggleFilterDropdown(filterType) {
+            // Close all other dropdowns first
+            document.querySelectorAll('.filter-dropdown').forEach(function(dropdown) {
+                if (dropdown.id !== filterType + '-dropdown') {
+                    dropdown.classList.remove('show');
+                }
+            });
+
+            document.querySelectorAll('.filter-label').forEach(function(label) {
+                if (label.getAttribute('data-filter') !== filterType) {
+                    label.classList.remove('active');
+                }
+            });
+
+            // Toggle current dropdown
+            var dropdown = document.getElementById(filterType + '-dropdown');
+            var label = document.querySelector(`[data-filter="${filterType}"]`);
+
+            if (dropdown && label) {
+                var isShowing = dropdown.classList.contains('show');
+
+                if (isShowing) {
+                    dropdown.classList.remove('show');
+                    label.classList.remove('active');
+                } else {
+                    dropdown.classList.add('show');
+                    label.classList.add('active');
+                    // Update options when opening
+                    updateFilterOptions(filterType);
+                }
+            }
+        }
+
+        // Close all dropdowns
+        function closeAllDropdowns() {
+            document.querySelectorAll('.filter-dropdown').forEach(function(dropdown) {
+                dropdown.classList.remove('show');
+            });
+
+            document.querySelectorAll('.filter-label').forEach(function(label) {
+                label.classList.remove('active');
+            });
+        }
+
+        // Update filter options
+        function updateFilterOptions(filterType) {
+            var availableOptions = allFilterOptions[filterType] || [];
+            populateFilterDropdown(filterType, availableOptions);
+        }
+
+        // Populate filter dropdown
+        function populateFilterDropdown(filterType, options) {
+            var dropdown = document.getElementById(filterType + '-dropdown');
+            if (!dropdown) return;
+
+            // Clear dropdown
+            dropdown.innerHTML = '';
+
+            // Add "All" option
+            var allOption = document.createElement('div');
+            allOption.className = 'filter-option';
+            allOption.textContent = `All ${filterType}s (${options.length})`;
+            allOption.addEventListener('click', function() {
+                selectAllForFilter(filterType);
+            });
+            dropdown.appendChild(allOption);
+
+            // Add individual options
+            options.forEach(function(option) {
+                if (option && option !== 'Unknown') {
+                    var isSelected = connectedFilters[filterType].includes(option);
+                    var optionElement = createFilterOption(
+                        option,
+                        function() { toggleFilterOption(filterType, option); },
+                        isSelected,
+                        filterType
+                    );
+                    dropdown.appendChild(optionElement);
+                }
+            });
+
+            // Update count
+            updateFilterCount(filterType, connectedFilters[filterType].length, options.length);
+        }
+
+        // Create filter option element
+        function createFilterOption(text, clickHandler, isSelected = false, filterType = null) {
+            var optionDiv = document.createElement('div');
+            optionDiv.className = `filter-option${isSelected ? ' selected' : ''}`;
+
+            // Add special styling for category options
+            if (filterType === 'category' && categoryColors[text]) {
+                var color = categoryColors[text];
+                var colorSpan = document.createElement('span');
+                colorSpan.style.cssText = `
+                    display: inline-block;
+                    width: 12px;
+                    height: 12px;
+                    background-color: ${color};
+                    border-radius: 2px;
+                    margin-right: 8px;
+                `;
+                optionDiv.appendChild(colorSpan);
+                optionDiv.appendChild(document.createTextNode(text));
+            } else {
+                optionDiv.textContent = text;
+            }
+
+            optionDiv.addEventListener('click', clickHandler);
+            return optionDiv;
+        }
+
+        // Toggle filter option
+        function toggleFilterOption(filterType, option) {
+            var index = connectedFilters[filterType].indexOf(option);
+
+            if (index > -1) {
+                // Remove option
+                connectedFilters[filterType].splice(index, 1);
+            } else {
+                // Add option
+                connectedFilters[filterType].push(option);
+            }
+
+            // Update UI
+            updateFilterOptions(filterType);
+            updateAllFilterDropdowns();
+            updateMarkers();
+
+            console.log('🔄 Filter updated:', filterType, connectedFilters[filterType].length, 'selected');
+        }
+
+        // Select all options for a filter
+        function selectAllForFilter(filterType) {
+            connectedFilters[filterType] = [];
+            updateFilterOptions(filterType);
+            updateAllFilterDropdowns();
+            updateMarkers();
+        }
+
+        // Update all filter dropdowns
+        function updateAllFilterDropdowns() {
+            // Update counts for all filters
+            Object.keys(connectedFilters).forEach(function(filterType) {
+                var counts = calculateFilterCounts(filterType);
+                updateFilterCount(filterType, counts.selected, counts.total);
+            });
+        }
+
+        // Calculate filter counts
+        function calculateFilterCounts(filterType) {
+            var availableOptionsSet = new Set();
+            var filteredData = getConnectedFilteredData();
+
+            filteredData.forEach(function(item) {
+                var itemValue = getItemValue(item, filterType);
+                if (itemValue && itemValue !== 'Unknown') {
+                    availableOptionsSet.add(itemValue);
+                }
+            });
+
+            return {
+                selected: connectedFilters[filterType].length,
+                total: availableOptionsSet.size
+            };
+        }
+
+        // Get item value for filter type
+        function getItemValue(item, filterType) {
+            switch(filterType) {
+                case 'customer': return item.kunde;
+                case 'parameter': return item.parameter;
+                case 'category': return item.category;
+                case 'frequency': return item.häufigkeit;
+                case 'pntype': return item.pn_type;
+                default: return '';
+            }
+        }
+
+        // Update filter count display
+        function updateFilterCount(filterType, selected, total) {
+            var countElement = document.getElementById(filterType + '-count');
+            if (countElement) {
+                countElement.textContent = selected === 0 ? `(${total})` : `(${selected}/${total})`;
+            }
+        }
+
+        // Get filtered data based on connected filters
+        function getConnectedFilteredData() {
+            return markersData.filter(function(item) {
+                return passesConnectedFilters(item);
+            });
+        }
+
+        // Check if data passes connected filters
+        function passesConnectedFilters(data) {
+            // Check each filter type
+            for (var filterType in connectedFilters) {
+                var selectedValues = connectedFilters[filterType];
+                if (selectedValues.length > 0) {
+                    var itemValue = getItemValue(data, filterType);
+                    if (!selectedValues.includes(itemValue)) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // Clear all connected filters
+        function clearAllFilters() {
+            console.log('🗑️ Clearing all connected filters');
+
+            // Reset filter state
+            Object.keys(connectedFilters).forEach(function(key) {
+                connectedFilters[key] = [];
+            });
+
+            // Close dropdowns and update UI
+            closeAllDropdowns();
+            updateAllFilterDropdowns();
+            updateMarkers();
+            updateConnectedFilterSummary();
+
+            console.log('✅ All connected filters cleared');
+        }
+
+        // Update filter summary
+        function updateConnectedFilterSummary() {
+            var summaryElement = document.getElementById('filter-summary');
+            if (!summaryElement) return;
+
+            var activeSummary = [];
+
+            Object.keys(connectedFilters).forEach(function(filterType) {
+                var count = connectedFilters[filterType].length;
+                if (count > 0) {
+                    var emoji = {
+                        customer: '👥',
+                        parameter: '🧪',
+                        category: '📁',
+                        frequency: '📅',
+                        pntype: '🏢'
+                    }[filterType] || '🔍';
+
+                    activeSummary.push(`${emoji} ${count} ${filterType}(s)`);
+                }
+            });
+
+            if (activeSummary.length === 0) {
+                summaryElement.innerHTML = '<em style="color: #6c757d;">No filters applied</em>';
+            } else {
+                summaryElement.innerHTML = `<strong>Active:</strong><br>${activeSummary.join('<br>')}`;
+            }
+        }
+
+        // Update markers based on all filters (including connected filters)
+        function updateMarkers() {
+            if (isUpdating) return;
+            isUpdating = true;
+
+            console.log('🔄 Updating markers...');
+
+            activeFilters.showComplete = document.getElementById('show-complete').checked;
+            activeFilters.showIncomplete = document.getElementById('show-incomplete').checked;
+
+            var visibleCount = 0;
+            var filteredData = [];
+
+            allMarkers.forEach(function(item) {
+                var data = item.data;
+
+                if (passesAllFilters(data)) {
+                    if (!map.hasLayer(item.marker)) {
+                        map.addLayer(item.marker);
+                    }
+                    visibleCount++;
+                    filteredData.push(data);
+                } else {
+                    if (map.hasLayer(item.marker)) {
+                        map.removeLayer(item.marker);
+                        // Remove Messstelle label if marker becomes invisible
+                        if (item.hasZoomLabel) {
+                            removeMessstelleLabel(item);
+                        }
+                    }
+                }
+            });
+
+            console.log(`👁️ Showing ${visibleCount} of ${allMarkers.length} markers`);
+
+            document.getElementById('visible-count').textContent = visibleCount;
+            updateStatistics(filteredData);
+            updateLabels(); // Update labels after filtering
+            updateConnectedFilterSummary(); // Update filter summary
+
+            isUpdating = false;
+        }
+
+        // Check if data passes all filters (both connected and category filters)
+        function passesAllFilters(data) {
+            // Check connected filters
+            if (!passesConnectedFilters(data)) return false;
+
+            // Check category filters
+            if (!activeFilters.categories.includes(data.category)) return false;
+
+            // Check status filters
+            if (!activeFilters.showComplete && data.complete) return false;
+            if (!activeFilters.showIncomplete && !data.complete) return false;
+
+            return true;
+        }
+
+        // Update statistics display
+        function updateStatistics(filteredData) {
+            var total = filteredData.length;
+            var complete = filteredData.filter(item => item.complete).length;
+            var incomplete = total - complete;
+            var totalSamples = filteredData.reduce((sum, item) => sum + item.total_samples, 0);
+            var completedSamples = filteredData.reduce((sum, item) => sum + item.completed_samples, 0);
+            var uniqueCustomers = new Set(filteredData.map(item => item.kunde)).size;
+            var uniqueParameters = new Set(filteredData.map(item => item.parameter)).size;
+            var internal = filteredData.filter(item => item.pn_type === 'I').length;
+            var external = filteredData.filter(item => item.pn_type === 'E').length;
+
+            var stats = [
+                {icon: "📊", value: total, label: "Total Points", color: "#007bff"},
+                {icon: "✅", value: complete, label: "Complete", color: "#28a745"},
+                {icon: "❌", value: incomplete, label: "Incomplete", color: "#dc3545"},
+                {icon: "📈", value: total > 0 ? (complete/total*100).toFixed(1) + '%' : '0%', label: "Success Rate", color: "#17a2b8"},
+                {icon: "🔢", value: `${completedSamples}/${totalSamples}`, label: "Samples", color: "#6c757d"},
+                {icon: "👥", value: uniqueCustomers, label: "Customers", color: "#fd7e14"},
+                {icon: "🧪", value: uniqueParameters, label: "Parameters", color: "#6f42c1"},
+                {icon: "🏢", value: internal, label: "Internal", color: "#007bff"},
+                {icon: "🌍", value: external, label: "External", color: "#dc3545"}
+            ];
+
+            var statsHtml = '<h4 style="margin: 0 0 10px 0; color: #2c3e50; font-size: 14px; border-bottom: 2px solid #17a2b8; padding-bottom: 5px;">📊 Statistics</h4>';
+
+            stats.forEach(function(stat) {
+                statsHtml += `
+                    <div style="text-align: center; padding: 8px; background: #f8f9fa; border-radius: 6px; border: 1px solid #e9ecef; margin-bottom: 6px;">
+                        <div style="font-size: 16px; margin-bottom: 3px;">${stat.icon}</div>
+                        <div style="font-size: 14px; font-weight: bold; color: ${stat.color}; margin-bottom: 2px;">${stat.value}</div>
+                        <div style="font-size: 9px; color: #6c757d; font-weight: 500; text-transform: uppercase;">${stat.label}</div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('stats-container').innerHTML = statsHtml;
+        }
+
+        // Create category checkboxes
+        function createCategoryControls() {
+            var container = document.getElementById('category-checkboxes');
+            var fragment = document.createDocumentFragment();
+
+            Object.keys(categoryColors).forEach(function(category) {
+                var div = document.createElement('div');
+                div.className = 'checkbox-item';
+
+                var colorBox = document.createElement('div');
+                colorBox.className = 'color-box';
+                colorBox.style.backgroundColor = categoryColors[category];
+
+                var checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.id = 'cat-' + category;
+                checkbox.checked = true;
+                checkbox.onchange = function() {
+                    updateCategoryFilter();
+                    updateMarkers();
+                };
+
+                var label = document.createElement('label');
+                label.textContent = category;
+                label.style.fontSize = '10px';
+
+                div.appendChild(colorBox);
+                div.appendChild(checkbox);
+                div.appendChild(label);
+                fragment.appendChild(div);
+            });
+
+            container.appendChild(fragment);
+        }
+
+        function updateCategoryFilter() {
+            activeFilters.categories = [];
+            Object.keys(categoryColors).forEach(function(category) {
+                var checkbox = document.getElementById('cat-' + category);
+                if (checkbox && checkbox.checked) {
+                    activeFilters.categories.push(category);
+                }
+            });
+        }
+
+        // Toggle functions
+        function toggleSatellite() {
+            if (isSatellite) {
+                map.removeLayer(satelliteLayer);
+                map.addLayer(streetLayer);
+            } else {
+                map.removeLayer(streetLayer);
+                map.addLayer(satelliteLayer);
+            }
+            isSatellite = !isSatellite;
+        }
+
+        function toggleLabels() {
+            forceLabels = document.getElementById('force-labels').checked;
+            console.log('🏷️ Force labels toggled:', forceLabels);
+            updateLabels();
+        }
+
+        function selectAllCategories() {
+            Object.keys(categoryColors).forEach(function(category) {
+                var checkbox = document.getElementById('cat-' + category);
+                if (checkbox) checkbox.checked = true;
+            });
+            updateCategoryFilter();
+            updateMarkers();
+        }
+
+        function clearAllCategories() {
+            Object.keys(categoryColors).forEach(function(category) {
+                var checkbox = document.getElementById('cat-' + category);
+                if (checkbox) checkbox.checked = false;
+            });
+            updateCategoryFilter();
+            updateMarkers();
+        }
+
+        // Initialize everything
+        function initialize() {
+            if (markersData.length > 0) {
+                console.log('🚀 Initializing map with', markersData.length, 'markers');
+
+                initializeMap();
+                initializeConnectedFilters();
+                createCategoryControls();
+                addMarkers();
+                updateMarkers();
+
+                // Add throttled event listeners for zoom changes
+                map.on('zoomend', throttle(updateLabels, 100));
+                map.on('moveend', throttle(updateLabels, 200));
+
+                // Auto-zoom to show all markers
+                if (allMarkers.length > 0 && allMarkers.length < 1000) {
+                    setTimeout(() => {
+                        var group = new L.featureGroup(allMarkers.map(item => item.marker));
+                        map.fitBounds(group.getBounds().pad(0.1));
+                    }, 500);
+                }
+            } else {
+                console.log('⚠️ No markers data to display');
+                initializeMap();
+                initializeConnectedFilters();
+                createCategoryControls();
+            }
+
+            updateLabels();
+            console.log('🎉 Probenplanung Map initialization complete with Messstelle labels');
+        }
+
+        // Start initialization when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initialize);
+        } else {
+            initialize();
+        }
+    </script>
+</body>
+</html>
